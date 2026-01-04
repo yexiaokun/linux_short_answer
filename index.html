@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Linux 简答题复习助手</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+        .fade-in { animation: fadeIn 0.4s ease-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        textarea:disabled { background-color: #f8fafc; color: #475569; border-color: #e2e8f0; }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900 pb-20">
+
+    <!-- Header -->
+    <header class="sticky top-0 z-10 bg-rose-600 text-white shadow-md p-4">
+        <div class="max-w-md mx-auto flex justify-between items-center">
+            <h1 class="text-xl font-bold">Linux 简答题练习</h1>
+            <div id="progress-text" class="bg-rose-700 px-3 py-1 rounded-full text-sm">1 / 24</div>
+        </div>
+    </header>
+
+    <main class="max-w-md mx-auto p-4 space-y-4">
+        
+        <!-- 跳转功能 -->
+        <div class="bg-white p-3 rounded-xl shadow-sm border border-slate-200 flex gap-2 items-center">
+            <span class="text-sm text-slate-500 flex-shrink-0">跳至题目:</span>
+            <input type="number" id="jump-input" min="1" max="24" placeholder="1-24" 
+                   class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-rose-500">
+            <button onclick="jumpToQuestion()" class="bg-rose-600 text-white px-4 py-2 rounded-lg text-sm font-medium active:scale-95 transition-all">确定</button>
+        </div>
+
+        <!-- 题目卡片 -->
+        <div id="question-card" class="bg-white rounded-2xl shadow-lg p-6 border border-slate-100 min-h-[550px] flex flex-col">
+            <div class="mb-4">
+                <span id="question-id" class="text-rose-600 font-bold text-sm uppercase">简答题 Q1</span>
+                <h2 id="question-title" class="text-xl font-bold text-slate-800 mt-1 leading-snug">加载中...</h2>
+            </div>
+
+            <!-- 输入区域 -->
+            <div id="input-area" class="flex-grow flex flex-col space-y-3">
+                <label class="text-xs font-bold text-slate-400 uppercase tracking-wider">请在下方输入你的答案要点：</label>
+                <textarea id="user-input" 
+                          class="w-full flex-grow p-4 border border-slate-200 rounded-xl focus:ring-2 focus:ring-rose-500 focus:outline-none text-slate-700 leading-relaxed resize-none"
+                          placeholder="例如：1. ... 2. ..."></textarea>
+                <button id="submit-btn" onclick="compareAnswer()" 
+                        class="w-full py-4 bg-rose-600 text-white font-bold rounded-xl shadow-lg hover:bg-rose-700 active:scale-95 transition-all">
+                    提交并对照
+                </button>
+            </div>
+
+            <!-- 对照反馈区域 -->
+            <div id="feedback-area" class="hidden fade-in mt-6 space-y-4 border-t border-slate-100 pt-6">
+                <div class="bg-rose-50 p-4 rounded-xl border border-rose-100">
+                    <h3 class="text-rose-800 font-bold text-sm mb-2 flex items-center gap-1">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                        标准答案要点：
+                    </h3>
+                    <div id="standard-answer" class="text-slate-700 text-sm leading-relaxed whitespace-pre-wrap"></div>
+                </div>
+                
+                <div class="p-4 rounded-xl bg-slate-50 border border-slate-200">
+                    <h3 class="text-slate-500 font-bold text-sm mb-2">知识点延伸：</h3>
+                    <p id="knowledge-point" class="text-slate-600 text-xs leading-relaxed italic"></p>
+                </div>
+
+                <p class="text-center text-xs text-slate-400 italic">对比答案后，点击“下一条”继续练习。</p>
+            </div>
+        </div>
+
+        <!-- 导航按钮 -->
+        <div class="grid grid-cols-2 gap-4">
+            <button id="prev-btn" onclick="prevQuestion()" class="flex items-center justify-center gap-2 py-4 bg-white rounded-xl border border-slate-200 shadow-sm disabled:opacity-50 active:scale-95 transition-all text-slate-600 font-bold">
+                上一条
+            </button>
+            <button id="next-btn" onclick="nextQuestion()" class="flex items-center justify-center gap-2 py-4 bg-rose-600 text-white rounded-xl shadow-md active:scale-95 transition-all disabled:opacity-50 font-bold">
+                下一条
+            </button>
+        </div>
+        
+        <!-- 进度条 -->
+        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+            <div class="flex justify-between text-xs text-slate-500 mb-2 font-medium">
+                <span>掌握进度</span>
+                <span id="progress-percent">0%</span>
+            </div>
+            <div class="h-2 bg-slate-100 rounded-full overflow-hidden">
+                <div id="progress-bar" class="h-full bg-rose-500 transition-all duration-300 ease-out" style="width: 0%"></div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        const shortAnswersData = [
+            { 
+                id: 1, 
+                q: "简述 Linux 操作系统的主要功能。", 
+                ans: "1. 控制硬件\n2. 资源管理\n3. 用户接口\n4. 输入输出处理\n5. 系统监控\n6. 通信等功能",
+                point: "操作系统是硬件与用户之间的中介，负责底层资源调度与上层接口提供。"
+            },
+            { 
+                id: 2, 
+                q: "简述绝对路径和相对路径的区别，并用 cd 命令举例说明。", 
+                ans: "绝对路径：以“/”开头，从根目录开始描述路径。例如：cd /home/user/a\n相对路径：不以“/”开头，使用 . 或 .. 开头，从当前工作目录开始描述。例如：cd ./a",
+                point: "绝对路径唯一，相对路径依赖当前位置。cd ~ 是返回家目录的快捷方式。"
+            },
+            { 
+                id: 3, 
+                q: "正则表达式“^bo{1,3}t$”，简述符合该表达式的字符串和1条不符合条件的字符串。", 
+                ans: "符合条件：bot、boot、booot。\n不符合条件：bt 或 booooot。",
+                point: "{1,3} 表示匹配前面的字符 1 到 3 次。^ 为行首，$ 为行尾。"
+            },
+            { 
+                id: 4, 
+                q: "统计当前文件夹下 file1.txt 内包含“tel”字符串的行数，简述命令。", 
+                ans: "grep tel file1.txt | wc -l",
+                point: "利用管道符 | 将 grep 的搜索结果传给 wc -l 统计行数。"
+            },
+            { 
+                id: 5, 
+                q: "简述 Linux 的显著特点。", 
+                ans: "1. 与 UNIX 系统兼容（或与 POSIX 兼容）\n2. 自由软件和源码公开\n3. 性能高、安全性强\n4. 便于定制和再开发\n5. 互操作性强\n6. 全面多任务和真正的 64 位操作系统",
+                point: "开源与安全是 Linux 能够在服务器领域占据统治地位的核心原因。"
+            },
+            { 
+                id: 6, 
+                q: "简述 Linux 操作系统支持的主要文件类型。", 
+                ans: "1. 普通文件（文本、数据、可执行文件等）\n2. 目录文件\n3. 设备文件\n4. 符号连接文件",
+                point: "在 Linux 中，“一切皆文件”，设备也被视为特殊文件。"
+            },
+            { 
+                id: 7, 
+                q: "使用一条命令将主目录下的 yasuobao.tar.gz 归档文件解压。", 
+                ans: "tar -xzf /home/user/yasuobao.tar.gz\n或 gzip -d /home/user/yasuobao.tar.gz 配合 tar -xf",
+                point: "-x 代表 extract (提取)，-z 代表 gzip 属性，-f 代表指定文件。"
+            },
+            { 
+                id: 8, 
+                q: "正则表达式“^c[aeiou]t$”，简述2条符合和1条不符合的字符串。", 
+                ans: "符合：cat、cet、cit、cot、cut（任选其二）\n不符合：cbt 或 caat",
+                point: "[...] 表示匹配括号内的任意一个单字符。"
+            },
+            { 
+                id: 9, 
+                q: "简述 vi 编辑器中删除连续多行文本的几种方式。", 
+                ans: "1. 移动到起始行，使用 ndd（如 20dd）删除 n 行。\n2. 在 Ex 模式下输入 :n1,n2 d（如 :20,30 d）删除范围行。\n3. 重复使用 dd 手动删除。",
+                point: "批量操作建议使用底行模式 (:range d)，更精确高效。"
+            },
+            { 
+                id: 10, 
+                q: "简述 Linux 提供的几种用户接口。", 
+                ans: "1. 命令行接口 (CLI)\n2. 图形用户接口 (GUI)\n3. 菜单\n4. 程序接口 (API)",
+                point: "程序员主要使用 CLI 和 API，普通用户更偏向 GUI。"
+            },
+            { 
+                id: 11, 
+                q: "简述通配符的作用，并列出 Linux 下常用的操作通配符。", 
+                ans: "作用：方便描述一系列目录名或文件名。\n常用符：\n“*”：匹配任何字符和任何数目的字符\n“?”：匹配任何单字符\n“[...]”：匹配括号里包含的单字符",
+                point: "注意通配符是由 Shell 处理的，正则表达式是由具体工具（如 grep）处理的。"
+            },
+            { 
+                id: 12, 
+                q: "简述将当前目录及所有文件使用 gzip 压缩备份到 yasuobao.tar.gz 的命令。", 
+                ans: "tar -czf yasuobao.tar.gz .",
+                point: "-c 代表 create (创建)，. 代表当前目录。"
+            },
+            { 
+                id: 13, 
+                q: "简述硬链接和符号链接的区别。", 
+                ans: "1. 符号链接类似于快捷方式，硬链接是同一个文件的不同名字。\n2. 符号链接可对目录建立，硬链接不可对目录建立。\n3. 符号链接可跨文件系统，硬链接不可跨文件系统。",
+                point: "硬链接删除原文件不影响访问（只要还有链接），符号链接则会失效。"
+            },
+            { 
+                id: 14, 
+                q: "简述 vi 编辑器的基本工作方式，及如何切换方式。", 
+                ans: "方式：命令方式、输入方式、Ex 转义方式。\n切换：\n1. 命令 -> 输入：按 i, a, o, c, r 或 s。\n2. 输入 -> 命令：按 Esc。\n3. 命令 -> Ex：按“:”。\n4. Ex -> 命令：按回车或退格键。",
+                point: "vi 启动时默认处于命令模式。"
+            },
+            { 
+                id: 15, 
+                q: "简述 vi 编辑器中将光标移动到指定行的几种方式。", 
+                ans: "1. 输入方式下通过方向键。\n2. Ex 模式输入 :行号（如 :20）。\n3. 命令模式下使用 [行号]G（如 20G）。",
+                point: "大写 G 默认移到文件末尾。"
+            },
+            { 
+                id: 16, 
+                q: "简述 passwd 文件的用途，并列出文件内部主要字段。", 
+                ans: "用途：存放用户关键信息。\n字段：登录名、加密密码占位符(x)、UID、GID、用户描述、主目录、登录 shell。",
+                point: "该文件每行代表一个用户，字段间用冒号“:”分隔。"
+            },
+            { 
+                id: 17, 
+                q: "简述安装 Linux 系统前需要做的几项准备工作。", 
+                ans: "1. 备份数据\n2. 收集硬件配置信息（显卡、网卡等）\n3. 准备分区空间（划出空闲空间或新硬盘）",
+                point: "安装过程中最危险的步骤是磁盘分区，务必先行备份。"
+            },
+            { 
+                id: 18, 
+                q: "简述何为重定向，举例说明相关符号的使用方法。", 
+                ans: "重定向指将程序的标准输入、输出、错误通过符号改变流向。\n输出重定向：cat a > b\n错误重定向：ls -l 2> x\n输入重定向：sort < x",
+                point: "> 是覆盖，>> 是追加。"
+            },
+            { 
+                id: 19, 
+                q: "简述 rm 和 rmdir 的相同点和不同点。", 
+                ans: "相同：都能用于删除目录。\n不同：\n1. rmdir 只能删除空目录。\n2. rm 可以删除文件，配合 -r 可以删除非空目录。",
+                point: "日常建议使用 rm -rf 删除目录（需谨慎）。"
+            },
+            { 
+                id: 20, 
+                q: "简述设置什么样的用户密码有助于保证计算机安全。", 
+                ans: "1. 至少 6 个字符。\n2. 不包含个人信息（生日、名字）。\n3. 包含非字母字符（数字、标点）。",
+                point: "强密码策略是防止暴力破解的第一道防线。"
+            },
+            { 
+                id: 21, 
+                q: "简述 vi 提供的功能和支持的工作方式。", 
+                ans: "功能：全屏文本编辑器，支持输出、删除、查找、替换块操作等。\n工作方式：命令方式、输入方式、Ex 转义方式。",
+                point: "vi 是 Unix/Linux 系统最基础的编辑器。"
+            },
+            { 
+                id: 22, 
+                q: "创建空文件 a 到 /home/user，失败则打印 ERROR，用操作符在一行实现。", 
+                ans: "touch /home/user/a || echo ERROR",
+                point: "|| 代表逻辑或，即前一个命令返回非 0（失败）时才执行后一个。"
+            },
+            { 
+                id: 23, 
+                q: "简述 Linux 系统的目录 /dev、/etc、/lib 的用途。", 
+                ans: "/dev：包含所有外部设备名。\n/etc：包含系统管理所需的配置文件。\n/lib：存放系统最基本的动态链接库文件。",
+                point: "修改系统配置通常是在 /etc 下进行。"
+            },
+            { 
+                id: 24, 
+                q: "简述 du 命令和 df 命令的功能异同。", 
+                ans: "相同：都用于统计磁盘使用情况。\n不同：du 统计指定文件或目录的占用情况；df 统计整个文件系统的空间使用情况。",
+                point: "df -h 可以以人类可读的格式显示磁盘容量。"
+            }
+        ];
+
+        let currentIndex = 0;
+        let isSubmitted = false;
+
+        const qIdEl = document.getElementById('question-id');
+        const qTitleEl = document.getElementById('question-title');
+        const userInputEl = document.getElementById('user-input');
+        const submitBtn = document.getElementById('submit-btn');
+        const feedbackArea = document.getElementById('feedback-area');
+        const standardAnswEl = document.getElementById('standard-answer');
+        const knowledgePointEl = document.getElementById('knowledge-point');
+        const progressText = document.getElementById('progress-text');
+        const progressPercent = document.getElementById('progress-percent');
+        const progressBar = document.getElementById('progress-bar');
+        const jumpInput = document.getElementById('jump-input');
+
+        function renderQuestion() {
+            const current = shortAnswersData[currentIndex];
+            isSubmitted = false;
+            
+            qIdEl.innerText = `简答题 Q${current.id}`;
+            qTitleEl.innerText = current.q;
+            progressText.innerText = `${currentIndex + 1} / ${shortAnswersData.length}`;
+            
+            const percent = Math.round(((currentIndex + 1) / shortAnswersData.length) * 100);
+            progressPercent.innerText = `${percent}%`;
+            progressBar.style.width = `${percent}%`;
+
+            userInputEl.value = '';
+            userInputEl.disabled = false;
+            submitBtn.classList.remove('hidden');
+            feedbackArea.classList.add('hidden');
+            
+            document.getElementById('prev-btn').disabled = (currentIndex === 0);
+            document.getElementById('next-btn').disabled = (currentIndex === shortAnswersData.length - 1);
+            
+            userInputEl.focus();
+        }
+
+        function compareAnswer() {
+            if (isSubmitted) return;
+            const current = shortAnswersData[currentIndex];
+            const userText = userInputEl.value.trim();
+            
+            if (!userText) {
+                if(!confirm("你还没有输入任何内容，确定直接查看答案吗？")) return;
+            }
+
+            isSubmitted = true;
+            userInputEl.disabled = true;
+            submitBtn.classList.add('hidden');
+            
+            standardAnswEl.innerText = current.ans;
+            knowledgePointEl.innerText = current.point;
+            feedbackArea.classList.remove('hidden');
+        }
+
+        function prevQuestion() {
+            if (currentIndex > 0) {
+                currentIndex--;
+                renderQuestion();
+            }
+        }
+
+        function nextQuestion() {
+            if (currentIndex < shortAnswersData.length - 1) {
+                currentIndex++;
+                renderQuestion();
+            }
+        }
+
+        function jumpToQuestion() {
+            const val = parseInt(jumpInput.value);
+            if (val >= 1 && val <= 24) {
+                currentIndex = val - 1;
+                renderQuestion();
+                jumpInput.value = '';
+            }
+        }
+
+        jumpInput.onkeydown = (e) => {
+            if (e.key === 'Enter') jumpToQuestion();
+        };
+
+        window.onload = renderQuestion;
+    </script>
+</body>
+</html>
